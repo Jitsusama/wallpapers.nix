@@ -18,12 +18,16 @@ since Qt reads PNG without an extra plugin. The mountains were brought down
 from 7680 by 4320 to 3840 by 2160.
 
 `landscapes/moonlit-woods-green.png` is drawn here, by
-`sources/moonlit-woods.py`: hillsides of spruce stepping back into mist under
-a low moon, with one cabin window lit, in Osaka Jade's pigments. It's darker
-than the city (a mean luminance of 0.033 against 0.049) and holds nothing
-bright but the moon, so a window that lets it through stays readable. The
-script needs Python with NumPy and Pillow, and the same numbers draw the same
-picture:
+`sources/moonlit-woods.py`: tall spruce near at hand, hillsides of it
+stepping back into mist under the moon, and a cabin in a glade with its
+window lit, in Osaka Jade's pigments. It's darker than the city (a mean
+luminance of 0.030 against 0.049) and holds nothing bright but the moon and
+the cabin's window: no pixel is lighter than `#dcc58a` or darker than
+`#090f0d` in red, green or blue, which core.nix's theme states and holds a
+terminal's words to, so a window that lets it through stays readable. Its
+top is night, drawn down from the moon's glow, for the small things the
+desktop draws there. The script needs Python with NumPy and Pillow, and the
+same numbers draw the same picture:
 
 ```sh
 python3 sources/moonlit-woods.py 3840 2160 landscapes/moonlit-woods-green.png

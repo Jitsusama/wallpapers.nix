@@ -1,5 +1,6 @@
-"""Draws the moonlit woods: hillsides of spruce stepping back into mist under
-a low moon, a cabin with one window lit among them, in Osaka Jade's pigments.
+"""Draws the moonlit woods: tall spruce near at hand, hillsides of it stepping
+back into mist under the moon, and a cabin in a glade with its window lit,
+in Osaka Jade's pigments.
 
     python3 moonlit-woods.py 3840 2160 landscapes/moonlit-woods-green.png
 
@@ -24,7 +25,7 @@ PIGMENTS = {
 }
 
 # Which hill the cabin stands on, and how far across the picture.
-CABIN_HILL = 7
+CABIN_HILL = 8
 CABIN_AT = 0.385
 
 
@@ -187,15 +188,19 @@ def render(width, height, seed=7, scale=2):
     across = np.linspace(-1, 1, W)
 
     # The sky: night overhead, and a jade glow low down and round the moon.
-    horizon = 0.58
+    horizon = 0.40
     glow = np.exp(-(((yy - horizon) / 0.26) ** 2))
-    moon_x, moon_y = 0.672, 0.315
+    moon_x, moon_y = 0.672, 0.185
     aspect = width / height
     dist = np.sqrt(((xx - moon_x) * aspect) ** 2 + (yy - moon_y) ** 2)
     near_moon = np.exp(-((dist / 0.40) ** 2))
     amount = 0.015 + 0.40 * glow + 0.36 * near_moon
     streaks = noise2(width, height, 2, 16, 4, rng)
-    amount = np.clip(amount * (0.80 + 0.40 * streaks), 0, 1)
+    # Night overhead: the moon stands high, so its glow is drawn down at the
+    # very top, where the desktop draws small things over the picture.
+    overhead = np.clip(yy / 0.14, 0, 1)
+    overhead = 0.52 + 0.48 * overhead * overhead * (3 - 2 * overhead)
+    amount = np.clip(amount * (0.80 + 0.40 * streaks) * overhead, 0, 1)
     sky_low = mix(moss, jade, 0.72)
     image = mix(night[None, None, :], sky_low[None, None, :], amount[..., None])
 
@@ -214,16 +219,17 @@ def render(width, height, seed=7, scale=2):
     far = mix(haze, forest, 0.30)
     hills = [
         # top, amplitude, tilt, tree height, depth (0 far, 1 near)
-        (0.455, 0.100, 0.00, 0, 0.00),
-        (0.530, 0.065, 0.04, 0, 0.09),
-        (0.575, 0.040, -0.09, 20, 0.20),
-        (0.605, 0.036, 0.12, 30, 0.31),
-        (0.640, 0.036, -0.15, 46, 0.42),
-        (0.680, 0.036, 0.18, 70, 0.53),
-        (0.725, 0.034, -0.21, 104, 0.64),
-        (0.780, 0.032, 0.22, 150, 0.75),
-        (0.845, 0.030, -0.20, 215, 0.85),
-        (0.915, 0.026, 0.14, 300, 0.93),
+        (0.300, 0.080, 0.00, 0, 0.00),
+        (0.350, 0.050, 0.04, 26, 0.10),
+        (0.385, 0.040, -0.09, 38, 0.20),
+        (0.425, 0.038, 0.12, 56, 0.30),
+        (0.470, 0.038, -0.15, 82, 0.40),
+        (0.520, 0.038, 0.18, 120, 0.50),
+        (0.580, 0.036, -0.21, 170, 0.60),
+        (0.650, 0.034, 0.22, 240, 0.70),
+        (0.735, 0.032, -0.20, 330, 0.80),
+        (0.830, 0.028, 0.14, 450, 0.88),
+        (0.925, 0.022, -0.10, 600, 0.95),
     ]
     for index, (top, amp, tilt, tree, depth) in enumerate(hills):
         last = index + 1 == len(hills)
@@ -244,14 +250,18 @@ def render(width, height, seed=7, scale=2):
                 [(0, H)] + list(zip(range(W), line.tolist())) + [(W - 1, H)], fill=255
             )
             # The cabin's clearing: no tree stands in front of it.
-            clear = (1.0 - 0.45 * row) * tree * unit if index == CABIN_HILL and row < 2 else 0.0
+            clear = (1.0 - 0.45 * row) * tree * unit * 0.7 if index == CABIN_HILL and row < 2 else 0.0
             home = CABIN_AT * W
-            if clear and row == 0:
-                cabin(draw, home, ridge[int(home)] + 6 * unit, 46 * unit)
+            if index > CABIN_HILL:
+                clear = 0.42 * tree * unit
+            lit = index == CABIN_HILL and row == 0
+            if lit:
+                cabin(draw, home, ridge[int(home)] + 6 * unit, 84 * unit)
             if tree:
                 x = rng.uniform(-tree, 0) * unit
+                spread = 0.28 + 0.14 * depth
                 while x < W + tree * unit:
-                    size = tree * unit * float(np.clip(rng.lognormal(0, 0.28), 0.55, 1.8))
+                    size = tree * unit * float(np.clip(rng.lognormal(0, spread), 0.5, 1.9))
                     at = int(np.clip(x, 0, W - 1))
                     if abs(x - home) > clear:
                         spruce(
@@ -263,17 +273,24 @@ def render(width, height, seed=7, scale=2):
             colour = mix(far, night, mix(depth, next_depth, step * 0.8) ** 0.75)
             body = mix(colour[None, None, :], haze[None, None, :], pool[..., None])
             image = mix(image, body, alpha[..., None])
-            if clear and row == 0:
+            if lit:
                 # Its one window, lit, and the little light it throws.
-                wx = (home + 9 * unit) / W
-                wy = (ridge[int(home)] - 14 * unit) / H
+                wx = (home + 16 * unit) / W
+                wy = (ridge[int(home)] - 25 * unit) / H
                 dx = (xx - wx) * aspect
                 dy = yy - wy
-                pane = np.clip((5.5 * unit / H - np.abs(dx)) * height + 0.5, 0, 1) * np.clip(
-                    (7.5 * unit / H - np.abs(dy)) * height + 0.5, 0, 1
+                pane = np.clip((10 * unit / H - np.abs(dx)) * height + 0.5, 0, 1) * np.clip(
+                    (13.5 * unit / H - np.abs(dy)) * height + 0.5, 0, 1
                 )
+                # Its glazing bars, a cross: through a terminal's page four
+                # small panes read as a window, where one lit oblong reads
+                # as a cell of the terminal's.
+                bar = 1.6 * unit / H
+                pane = pane * np.clip(
+                    np.maximum((np.abs(dx) - bar), 0) * height * 2, 0, 1
+                ) * np.clip(np.maximum((np.abs(dy) - bar), 0) * height * 2, 0, 1)
                 lamp = mix(linear("gold"), cream, 0.35) * 0.85
-                spill = np.exp(-((np.sqrt(dx**2 + dy**2) / (26 * unit / H)) ** 2)) * 0.10
+                spill = np.exp(-((np.sqrt(dx**2 + dy**2) / (48 * unit / H)) ** 2)) * 0.10
                 image = image + spill[..., None] * lamp[None, None, :]
                 image = mix(image, lamp[None, None, :], pane[..., None])
 
@@ -284,10 +301,10 @@ def render(width, height, seed=7, scale=2):
     ground = (0.968 + 0.010 * noise1(W, 4, rng, base=3)) * H
     draw.polygon([(0, H)] + list(zip(range(W), ground.tolist())) + [(W - 1, H)], fill=255)
     stands = [
-        (0.012, 980), (0.040, 1560), (0.108, 1210), (0.166, 780), (0.214, 520),
-        (0.258, 330),
-        (0.990, 1060), (0.962, 1680), (0.902, 1260), (0.848, 900), (0.800, 560),
-        (0.757, 380),
+        (0.012, 1180), (0.040, 1860), (0.108, 1480), (0.166, 1040), (0.214, 1320),
+        (0.258, 760), (0.300, 980),
+        (0.990, 1260), (0.962, 1980), (0.902, 1540), (0.848, 1160), (0.800, 1380),
+        (0.757, 820), (0.720, 1020), (0.545, 700), (0.508, 960), (0.478, 540),
     ]
     for at, size in stands:
         size = size * unit * rng.uniform(0.94, 1.06)
